@@ -1,0 +1,24 @@
+# Environment dan rahasia
+.env
+.env.*
+!.env.example
+
+# CodeIgniter writable
+**/writable/cache/*
+**/writable/logs/*
+**/writable/session/*
+**/writable/debugbar/*
+**/writable/uploads/
+
+# File sementara
+*.log
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Dependensi dan konfigurasi lokal
+/vendor/
+# Foto kendaraan dan database asli
+**/public/uploads/
+sistem_parkir/db_parkir.sql*
