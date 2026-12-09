@@ -442,6 +442,9 @@ body {
         <a href="<?= site_url('petugas/keluar') ?>">🚘 Kendaraan Keluar</a>
         <a href="<?= site_url('petugas/riwayat') ?>">📋 Riwayat Transaksi</a>
         <a href="<?= site_url('petugas/bantuan') ?>">🆘 Bantuan</a>
+        <?php if (punyaHakAkses('rfid')): ?>
+    <a href="<?= site_url('rfid') ?>">📡 Manajemen RFID</a>
+<?php endif; ?>
         <a href="<?= site_url('change-password') ?>">🔐 Ganti Password</a>
     </nav>
 

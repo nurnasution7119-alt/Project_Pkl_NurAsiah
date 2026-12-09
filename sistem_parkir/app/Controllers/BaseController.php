@@ -9,41 +9,44 @@ use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
 use Psr\Log\LoggerInterface;
 
-/**
- * BaseController provides a convenient place for loading components
- * and performing functions that are needed by all your controllers.
- *
- * Extend this class in any new controllers:
- * ```
- *     class Home extends BaseController
- * ```
- *
- * For security, be sure to declare any new methods as protected or private.
- */
 abstract class BaseController extends Controller
 {
-    /**
-     * Be sure to declare properties for any property fetch you initialized.
-     * The creation of dynamic property is deprecated in PHP 8.2.
-     */
-
-    // protected $session;
-
-    /**
-     * @param CLIRequest|IncomingRequest $request
-     *
-     * @return void
-     */
-    public function initController(RequestInterface $request, ResponseInterface $response, LoggerInterface $logger)
-    {
-        // Load here all helpers you want to be available in your controllers that extend BaseController.
-        // Caution: Do not put the this below the parent::initController() call below.
-        // $this->helpers = ['form', 'url'];
-
-        // Caution: Do not edit this line.
+    public function initController(
+        RequestInterface $request,
+        ResponseInterface $response,
+        LoggerInterface $logger
+    ) {
         parent::initController($request, $response, $logger);
+    }
 
-        // Preload any models, libraries, etc, here.
-        // $this->session = service('session');
+    // MEMERIKSA HAK AKSES MENU PENGGUNA
+    protected function cekHakAksesMenu(
+        string $kodeMenu,
+        string $tujuanGagal = 'login'
+    ) {
+        if (
+            !session()->get('user_id') ||
+            !session()->get('logged_in')
+        ) {
+            return redirect()->to(base_url('login'));
+        }
+
+        $db = \Config\Database::connect();
+
+        $akses = $db->table('user_hak_akses')
+            ->join(
+                'hak_akses_menu',
+                'hak_akses_menu.hak_akses_id = user_hak_akses.hak_akses_id'
+            )
+            ->where('user_hak_akses.user_id', session()->get('user_id'))
+            ->where('hak_akses_menu.kode_menu', $kodeMenu)
+            ->countAllResults();
+
+        if ($akses < 1) {
+            return redirect()->to(base_url($tujuanGagal))
+                ->with('error', 'Kamu tidak memiliki izin untuk membuka halaman tersebut.');
+        }
+
+        return null;
     }
 }

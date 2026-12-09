@@ -14,7 +14,10 @@ $routes->get('logout', 'Auth::logout');
 
 $routes->get('change-password', 'Auth::changePassword');
 $routes->post('change-password', 'Auth::processChangePassword');
-
+// ==========================================
+// MASTER
+// ==========================================
+$routes->get('master/dashboard', 'Master::dashboard');
 // ==========================================
 // REGISTER
 // ==========================================
@@ -117,3 +120,22 @@ $routes->match(['get', 'post'], 'petugas/bantuan', 'PetugasBantuan::index');
 
 // TIKET PARKIR
 $routes->get('petugas/tiket', 'PetugasTiket::index');
+// ==========================================
+// MASTER - MANAJEMEN HAK AKSES
+// ==========================================
+$routes->get('hak-akses', 'HakAkses::index');
+$routes->get('hak-akses/tambah', 'HakAkses::tambah');
+$routes->post('hak-akses/simpan', 'HakAkses::simpan');
+$routes->get('hak-akses/edit/(:num)', 'HakAkses::edit/$1');
+$routes->post('hak-akses/update/(:num)', 'HakAkses::update/$1');
+$routes->post('hak-akses/hapus/(:num)', 'HakAkses::hapus/$1');
+
+// PENGATURAN HAK AKSES AKUN
+$routes->get('hak-akses/akun', 'HakAkses::akun');
+$routes->post('hak-akses/akun/simpan', 'HakAkses::simpanAkun');
+
+// ==========================================
+// MANAJEMEN RFID
+// ==========================================
+$routes->get('rfid', 'Rfid::index');
+$routes->post('rfid/simpan', 'Rfid::simpan');

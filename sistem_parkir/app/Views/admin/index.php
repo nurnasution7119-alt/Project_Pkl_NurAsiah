@@ -466,7 +466,11 @@ body {
     <a href="<?= site_url('laporan') ?>">
         <span class="menu-link">📈 Laporan Transaksi</span>
     </a>
-
+<?php if (!empty($aksesRfid)): ?>
+    <a href="<?= site_url('rfid') ?>">
+        <span class="menu-link">📡 Manajemen RFID</span>
+    </a>
+<?php endif; ?>
     <a href="<?= site_url('bantuan') ?>">
         <span class="menu-link">🆘 Permintaan Bantuan</span>
 

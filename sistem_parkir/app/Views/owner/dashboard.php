@@ -1,4 +1,3 @@
-
 <?php
 $namaOwner = $namaOwner ?? session()->get('nama') ?? 'Owner';
 $inisial = strtoupper(substr($namaOwner, 0, 1));
@@ -440,9 +439,21 @@ body {
             <span>Dashboard</span>
         </a>
 
+        <?php if (!empty($aksesRfid)): ?>
+    <a href="<?= base_url('rfid') ?>">
+        <span class="menu-icon">📡</span>
+        <span>Manajemen RFID</span>
+    </a>
+<?php endif; ?>
+
         <a href="<?= base_url('owner/akun') ?>">
             <span class="menu-icon">👥</span>
             <span>Manajemen Akun</span>
+        </a>
+
+        <a href="<?= base_url('owner/tambah') ?>">
+            <span class="menu-icon">➕</span>
+            <span>Tambah Akun</span>
         </a>
 
         <a href="<?= base_url('owner/kartu-nfc') ?>">
@@ -553,9 +564,19 @@ body {
             <h3>Manajemen Akun</h3>
             <p>
                 Kelola akun Owner, Admin, dan Petugas,
-                termasuk menambah dan mengatur akun pengguna.
+                termasuk melihat dan mengatur akun pengguna.
             </p>
             <a href="<?= base_url('owner/akun') ?>">Kelola Akun →</a>
+        </div>
+
+        <div class="access-card">
+            <div class="access-icon">➕</div>
+            <h3>Tambah Akun</h3>
+            <p>
+                Tambahkan akun pengguna baru untuk Owner,
+                Admin, atau Petugas ke dalam sistem PARKIRKU.
+            </p>
+            <a href="<?= base_url('owner/tambah') ?>">Tambah Akun →</a>
         </div>
 
         <div class="access-card">

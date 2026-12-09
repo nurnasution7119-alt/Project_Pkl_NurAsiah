@@ -9,8 +9,10 @@ class Admin extends BaseController
     public function index()
     {
         // Pastikan pengguna sudah login sebagai Admin
-        if (session()->get('user_id') === null ||
-            session()->get('role') !== 'admin') {
+        if (
+            session()->get('user_id') === null ||
+            session()->get('role') !== 'admin'
+        ) {
             return redirect()->to(site_url('login'))
                 ->with('error', 'Silakan login sebagai Admin terlebih dahulu.');
         }
@@ -19,6 +21,16 @@ class Admin extends BaseController
 
         // Mengambil nama Admin
         $nama = session()->get('nama') ?? 'Admin';
+
+        // Mengecek hak akses Manajemen RFID
+        $aksesRfid = $db->table('user_hak_akses uha')
+            ->join(
+                'hak_akses_menu ham',
+                'ham.hak_akses_id = uha.hak_akses_id'
+            )
+            ->where('uha.user_id', (int) session()->get('user_id'))
+            ->where('ham.kode_menu', 'rfid')
+            ->countAllResults() > 0;
 
         // Menghitung jumlah akun
         $totalAkun = $db->table('users')->countAllResults();
@@ -47,6 +59,7 @@ class Admin extends BaseController
             'totalAdmin' => $totalAdmin,
             'totalPetugas' => $totalPetugas,
             'totalBantuanMenunggu' => $totalBantuanMenunggu,
+            'aksesRfid' => $aksesRfid,
         ];
 
         return view('Admin/index', $data);

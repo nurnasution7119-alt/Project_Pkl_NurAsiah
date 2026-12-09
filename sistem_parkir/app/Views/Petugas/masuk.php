@@ -531,6 +531,9 @@ tbody tr:hover {
         <a href="<?= site_url('petugas/keluar') ?>">🚘 Kendaraan Keluar</a>
         <a href="<?= site_url('petugas/riwayat') ?>">📋 Riwayat Transaksi</a>
         <a href="<?= site_url('petugas/bantuan') ?>">🆘 Bantuan</a>
+        <?php if (punyaHakAkses('rfid')): ?>
+    <a href="<?= site_url('rfid') ?>">📡 Manajemen RFID</a>
+<?php endif; ?>
     </nav>
 
     <div class="logout">

@@ -4,17 +4,18 @@ namespace App\Controllers;
 
 class Owner extends BaseController
 {
-    // MEMASTIKAN HANYA OWNER YANG SUDAH LOGIN
-    private function cekOwner()
+    // MEMERIKSA LOGIN, ROLE, DAN HAK AKSES MENU OWNER
+    private function cekOwner(string $kodeMenu)
     {
         if (
             !session()->get('user_id') ||
+            !session()->get('logged_in') ||
             session()->get('role') !== 'owner'
         ) {
             return redirect()->to(base_url('login'));
         }
 
-        return null;
+        return $this->cekHakAksesMenu($kodeMenu);
     }
 
     // MENGHITUNG JUMLAH OWNER YANG MASIH AKTIF
@@ -26,10 +27,35 @@ class Owner extends BaseController
             ->countAllResults();
     }
 
+    // MEMBERIKAN HAK AKSES AWAL OTOMATIS
+    private function berikanHakAksesAwal($db, int $userId, string $role)
+    {
+        $hakAksesRole = [
+            'owner' => 3,
+            'admin' => 4,
+            'petugas' => 1,
+        ];
+
+        if (!isset($hakAksesRole[$role])) {
+            throw new \InvalidArgumentException('Role akun tidak valid.');
+        }
+
+        $db->table('user_hak_akses')->insertBatch([
+            [
+                'user_id' => $userId,
+                'hak_akses_id' => $hakAksesRole[$role],
+            ],
+            [
+                'user_id' => $userId,
+                'hak_akses_id' => 2,
+            ],
+        ]);
+    }
+
     // DASHBOARD OWNER
     public function dashboard()
     {
-        if ($akses = $this->cekOwner()) {
+        if ($akses = $this->cekOwner('owner/dashboard')) {
             return $akses;
         }
 
@@ -55,19 +81,28 @@ class Owner extends BaseController
             ->whereIn('status', ['aktif', 'Aktif'])
             ->countAllResults();
 
+        // MEMERIKSA HAK AKSES RFID OWNER
+        $data['aksesRfid'] = $db->table('user_hak_akses')
+            ->join(
+                'hak_akses_menu',
+                'hak_akses_menu.hak_akses_id = user_hak_akses.hak_akses_id'
+            )
+            ->where('user_hak_akses.user_id', session()->get('user_id'))
+            ->where('hak_akses_menu.kode_menu', 'rfid')
+            ->countAllResults() > 0;
+
         return view('owner/dashboard', $data);
     }
 
     // MANAJEMEN AKUN
     public function akun()
     {
-        if ($akses = $this->cekOwner()) {
+        if ($akses = $this->cekOwner('owner/akun')) {
             return $akses;
         }
 
         $db = \Config\Database::connect();
 
-        // PROSES AKSI MANAJEMEN AKUN
         if ($this->request->getMethod() === 'POST') {
             $aksi = (string) $this->request->getPost('aksi');
             $id = (int) $this->request->getPost('id');
@@ -97,10 +132,10 @@ class Owner extends BaseController
                         ->countAllResults();
 
                     if ($ada > 0) {
-                        throw new \InvalidArgumentException(
-                            'Email sudah terdaftar.'
-                        );
+                        throw new \InvalidArgumentException('Email sudah terdaftar.');
                     }
+
+                    $db->transBegin();
 
                     $db->table('users')->insert([
                         'nama' => $nama,
@@ -113,8 +148,22 @@ class Owner extends BaseController
                         'verification_expires_at' => null,
                     ]);
 
+                    $userId = (int) $db->insertID();
+
+                    if ($userId <= 0) {
+                        throw new \RuntimeException('Gagal mendapatkan ID akun baru.');
+                    }
+
+                    $this->berikanHakAksesAwal($db, $userId, $role);
+
+                    if ($db->transStatus() === false) {
+                        throw new \RuntimeException('Gagal menyimpan hak akses akun.');
+                    }
+
+                    $db->transCommit();
+
                     return redirect()->to(base_url('owner/akun'))
-                        ->with('success', 'Akun berhasil ditambahkan.');
+                        ->with('success', 'Akun berhasil ditambahkan beserta hak akses otomatis.');
                 }
 
                 // UBAH AKUN
@@ -146,9 +195,7 @@ class Owner extends BaseController
                         ->getRowArray();
 
                     if (!$user) {
-                        throw new \InvalidArgumentException(
-                            'Akun tidak ditemukan.'
-                        );
+                        throw new \InvalidArgumentException('Akun tidak ditemukan.');
                     }
 
                     $emailDipakai = $db->table('users')
@@ -162,7 +209,6 @@ class Owner extends BaseController
                         );
                     }
 
-                    // Mencegah perubahan role Owner aktif terakhir
                     if (
                         $user['role'] === 'owner' &&
                         in_array($user['status'], ['aktif', 'Aktif'], true) &&
@@ -211,9 +257,7 @@ class Owner extends BaseController
                         ->getRowArray();
 
                     if (!$user) {
-                        throw new \InvalidArgumentException(
-                            'Akun tidak ditemukan.'
-                        );
+                        throw new \InvalidArgumentException('Akun tidak ditemukan.');
                     }
 
                     if (
@@ -229,9 +273,7 @@ class Owner extends BaseController
 
                     $db->table('users')
                         ->where('id', $id)
-                        ->update([
-                            'status' => $statusBaru,
-                        ]);
+                        ->update(['status' => $statusBaru]);
 
                     return redirect()->to(base_url('owner/akun'))
                         ->with('success', 'Status akun berhasil diperbarui.');
@@ -240,9 +282,7 @@ class Owner extends BaseController
                 // HAPUS AKUN
                 elseif ($aksi === 'hapus') {
                     if ($id <= 0) {
-                        throw new \InvalidArgumentException(
-                            'ID akun tidak valid.'
-                        );
+                        throw new \InvalidArgumentException('ID akun tidak valid.');
                     }
 
                     if ($id === $idLogin) {
@@ -257,9 +297,7 @@ class Owner extends BaseController
                         ->getRowArray();
 
                     if (!$user) {
-                        throw new \InvalidArgumentException(
-                            'Akun tidak ditemukan.'
-                        );
+                        throw new \InvalidArgumentException('Akun tidak ditemukan.');
                     }
 
                     if (
@@ -287,10 +325,18 @@ class Owner extends BaseController
                 }
 
             } catch (\InvalidArgumentException $e) {
+                if ($db->transStatus() !== false) {
+                    // Tidak ada transaksi aktif yang perlu dibatalkan.
+                } else {
+                    $db->transRollback();
+                }
+
                 return redirect()->to(base_url('owner/akun'))
                     ->with('error', $e->getMessage());
 
             } catch (\Throwable $e) {
+                $db->transRollback();
+
                 log_message('error', 'Kesalahan Manajemen Akun: ' . $e->getMessage());
 
                 return redirect()->to(base_url('owner/akun'))
@@ -338,7 +384,7 @@ class Owner extends BaseController
     // HALAMAN TAMBAH AKUN
     public function tambah()
     {
-        if ($akses = $this->cekOwner()) {
+        if ($akses = $this->cekOwner('owner/tambah')) {
             return $akses;
         }
 
@@ -348,7 +394,7 @@ class Owner extends BaseController
     // SIMPAN AKUN ADMIN / PETUGAS
     public function simpan()
     {
-        if ($akses = $this->cekOwner()) {
+        if ($akses = $this->cekOwner('owner/tambah')) {
             return $akses;
         }
 
@@ -380,31 +426,57 @@ class Owner extends BaseController
                 ->with('error', 'Email sudah terdaftar.');
         }
 
-        $db->table('users')->insert([
-            'nama' => $nama,
-            'email' => $email,
-            'password' => password_hash($password, PASSWORD_DEFAULT),
-            'role' => $role,
-            'status' => 'aktif',
-            'email_verified_at' => date('Y-m-d H:i:s'),
-            'verification_token_hash' => null,
-            'verification_expires_at' => null,
-        ]);
+        try {
+            $db->transBegin();
 
-        return redirect()->to(base_url('owner/akun'))
-            ->with('success', 'Akun berhasil ditambahkan dan langsung bisa digunakan untuk login.');
+            $db->table('users')->insert([
+                'nama' => $nama,
+                'email' => $email,
+                'password' => password_hash($password, PASSWORD_DEFAULT),
+                'role' => $role,
+                'status' => 'aktif',
+                'email_verified_at' => date('Y-m-d H:i:s'),
+                'verification_token_hash' => null,
+                'verification_expires_at' => null,
+            ]);
+
+            $userId = (int) $db->insertID();
+
+            if ($userId <= 0) {
+                throw new \RuntimeException('Gagal mendapatkan ID akun baru.');
+            }
+
+            $this->berikanHakAksesAwal($db, $userId, $role);
+
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('Gagal menyimpan hak akses akun.');
+            }
+
+            $db->transCommit();
+
+            return redirect()->to(base_url('owner/akun'))
+                ->with('success', 'Akun berhasil ditambahkan beserta hak akses otomatis.');
+
+        } catch (\Throwable $e) {
+            $db->transRollback();
+
+            log_message('error', 'Gagal menyimpan akun baru: ' . $e->getMessage());
+
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Akun gagal ditambahkan. Silakan periksa kembali.');
+        }
     }
 
     // MANAJEMEN KARTU NFC
     public function kartuNfc()
     {
-        if ($akses = $this->cekOwner()) {
+        if ($akses = $this->cekOwner('owner/kartu-nfc')) {
             return $akses;
         }
 
         $db = \Config\Database::connect();
 
-        // PROSES TAMBAH KARTU, TOP UP, DAN STATUS
         if ($this->request->getMethod() === 'POST') {
             $aksi = (string) $this->request->getPost('aksi');
 
@@ -538,9 +610,7 @@ class Owner extends BaseController
                 }
 
                 else {
-                    throw new \InvalidArgumentException(
-                        'Aksi tidak dikenal.'
-                    );
+                    throw new \InvalidArgumentException('Aksi tidak dikenal.');
                 }
 
             } catch (\InvalidArgumentException $e) {
@@ -597,10 +667,11 @@ class Owner extends BaseController
 
         return view('owner/kartu_nfc', $data);
     }
-        // PROFIL OWNER
+
+    // PROFIL OWNER
     public function profil()
     {
-        if ($akses = $this->cekOwner()) {
+        if ($akses = $this->cekOwner('owner/profil')) {
             return $akses;
         }
 
@@ -627,7 +698,6 @@ class Owner extends BaseController
 
             if ($emailDipakai > 0) {
                 return redirect()->to(base_url('owner/profil'))
-                    ->withInput()
                     ->with('error', 'Email sudah digunakan akun lain.');
             }
 
