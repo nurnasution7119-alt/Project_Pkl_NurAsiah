@@ -139,3 +139,24 @@ $routes->post('hak-akses/akun/simpan', 'HakAkses::simpanAkun');
 // ==========================================
 $routes->get('rfid', 'Rfid::index');
 $routes->post('rfid/simpan', 'Rfid::simpan');
+// ==========================================
+// KENDARAAN PETUGAS
+// ==========================================
+$routes->get('petugas/kendaraan', 'PetugasKendaraan::index');
+$routes->post('petugas/kendaraan/simpan', 'PetugasKendaraan::simpan');
+
+// ==========================================
+// HALAMAN PELANGGAN
+// ==========================================
+$routes->get('pelanggan/dashboard', 'Pelanggan::index');
+$routes->get('pelanggan', 'Pelanggan::index');
+$routes->get('pelanggan/logout', 'Auth::logout');
+$routes->get('pelanggan/profil', 'Pelanggan::profil');
+$routes->post('pelanggan/profil/update', 'Pelanggan::updateProfil');
+$routes->post('pelanggan/profil/password', 'Pelanggan::ubahPassword');
+
+// ==========================================
+// NOTIFIKASI PELANGGAN
+// ==========================================
+$routes->get('pelanggan/notifikasi', 'NotifikasiPelanggan::index');
+$routes->get('pelanggan/notifikasi/baca/(:num)', 'NotifikasiPelanggan::baca/$1');

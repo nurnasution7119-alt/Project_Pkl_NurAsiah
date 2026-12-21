@@ -606,9 +606,14 @@ class Auth extends BaseController
             'logged_in' => true,
         ]);
 
-        return redirect()->to(
-            base_url($user['role'] . '/dashboard')
-        );
+        // Arahkan pengguna sesuai role masing-masing.
+if ($user['role'] === 'pelanggan') {
+    return redirect()->to(base_url('pelanggan'));
+}
+
+return redirect()->to(
+    base_url($user['role'] . '/dashboard')
+);
     }
 
     // LOGOUT

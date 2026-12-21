@@ -86,7 +86,21 @@ class PetugasRiwayat extends Controller
 
             $selisih = max(0, $waktuKeluar - $waktuMasuk);
 
+            // Simpan durasi dalam detik dan menit
+            $data['durasi_detik'] = $selisih;
             $data['durasi_menit'] = (int) ceil($selisih / 60);
+
+            // Ubah detik menjadi jam, menit, dan detik
+            $jam = intdiv($selisih, 3600);
+            $menit = intdiv($selisih % 3600, 60);
+            $detik = $selisih % 60;
+
+            $data['durasi_format'] = sprintf(
+                '%02d jam %02d menit %02d detik',
+                $jam,
+                $menit,
+                $detik
+            );
 
             // Pendapatan dihitung dari transaksi yang sudah keluar
             if ($data['status'] === 'Keluar') {

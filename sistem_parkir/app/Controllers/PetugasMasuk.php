@@ -349,6 +349,25 @@ class PetugasMasuk extends Controller
                     'Data kendaraan gagal disimpan.'
                 );
             }
+            // Buat notifikasi untuk pelanggan pemilik kendaraan.
+$transaksiId = $this->db->insertID();
+
+if (
+    !empty($kendaraan['pelanggan_id']) &&
+    $transaksiId > 0
+) {
+    $this->db->table('notifikasi_pelanggan')->insert([
+        'pelanggan_id' => (int) $kendaraan['pelanggan_id'],
+        'transaksi_id' => $transaksiId,
+        'judul' => 'Kendaraan Berhasil Masuk',
+        'pesan' => 'Kendaraan dengan nomor polisi ' .
+            $kendaraan['nomor_polisi'] .
+            ' berhasil masuk area parkir pada ' .
+            date('d-m-Y H:i:s', strtotime($waktuMasuk)) . '.',
+        'tipe' => 'masuk',
+        'dibaca' => 0,
+    ]);
+}
 
             // Buka palang otomatis setelah transaksi berhasil disiapkan.
             $statusSensor = (int) $perangkat['sensor_aktif'];

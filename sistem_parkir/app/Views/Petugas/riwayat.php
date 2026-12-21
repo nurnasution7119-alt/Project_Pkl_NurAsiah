@@ -1,4 +1,3 @@
-
 <?php
 function e($nilai)
 {
@@ -586,11 +585,8 @@ tbody tr:hover {
                     <?php foreach ($riwayat as $data): ?>
 
                     <?php
-                        $menit = (int) $data['durasi_menit'];
-                        $jam = intdiv($menit, 60);
-                        $sisaMenit = $menit % 60;
-
-                        $durasi = $jam . ' jam ' . $sisaMenit . ' menit';
+                        // Durasi sudah dihitung di controller
+                        $durasi = $data['durasi_format'] ?? '-';
 
                         $metode = $data['metode_pembayaran'] ?? '';
                     ?>

@@ -25,9 +25,85 @@ class PetugasKeluar extends Controller
         return null;
     }
 
+    /**
+     * Menghitung durasi parkir dalam jam, menit, dan detik.
+     */
+    private function hitungDurasi($waktuMasuk, $waktuKeluar)
+    {
+        $mulai = strtotime($waktuMasuk);
+        $selesai = strtotime($waktuKeluar);
+
+        $selisih = max(0, $selesai - $mulai);
+
+        $jam = intdiv($selisih, 3600);
+        $menit = intdiv($selisih % 3600, 60);
+        $detik = $selisih % 60;
+
+        return sprintf(
+            '%02d jam %02d menit %02d detik',
+            $jam,
+            $menit,
+            $detik
+        );
+    }
+
     private function tampilkanHalaman($tambahan = [])
     {
         $namaPetugas = session()->get('nama') ?? 'Petugas';
+
+        // Daftar kendaraan yang masih parkir.
+        $daftarKendaraan = $this->db
+            ->table('transaksi_parkir tp')
+            ->select('
+                tp.id,
+                tp.kode_tiket,
+                tp.metode_masuk,
+                tp.waktu_masuk,
+                k.nomor_polisi,
+                k.jenis_kendaraan,
+                k.merk,
+                k.warna
+            ')
+            ->join('kendaraan k', 'k.id = tp.kendaraan_id')
+            ->where('tp.status', 'Masuk')
+            ->orderBy('tp.waktu_masuk', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        // Daftar kendaraan yang sudah keluar.
+        $daftarKendaraanKeluar = $this->db
+            ->table('transaksi_parkir tp')
+            ->select('
+                tp.id,
+                tp.kode_tiket,
+                tp.metode_masuk,
+                tp.waktu_masuk,
+                tp.waktu_keluar,
+                tp.biaya,
+                tp.metode_pembayaran,
+                tp.foto_keluar,
+                tp.status,
+                k.nomor_polisi,
+                k.jenis_kendaraan,
+                k.merk,
+                k.warna
+            ')
+            ->join('kendaraan k', 'k.id = tp.kendaraan_id')
+            ->where('tp.status', 'Keluar')
+            ->orderBy('tp.waktu_keluar', 'DESC')
+            ->limit(50)
+            ->get()
+            ->getResultArray();
+
+        // Hitung durasi setiap kendaraan yang sudah keluar.
+        foreach ($daftarKendaraanKeluar as &$kendaraan) {
+            $kendaraan['durasi_format'] = $this->hitungDurasi(
+                $kendaraan['waktu_masuk'],
+                $kendaraan['waktu_keluar']
+            );
+        }
+
+        unset($kendaraan);
 
         $data = [
             'namaPetugas' => $namaPetugas,
@@ -51,20 +127,15 @@ class PetugasKeluar extends Controller
                 ->get()
                 ->getResultArray(),
 
-            'daftarKendaraan' => $this->db
-                ->table('transaksi_parkir tp')
-                ->select('tp.id, tp.kode_tiket, tp.metode_masuk, tp.waktu_masuk,
-                          k.nomor_polisi, k.jenis_kendaraan, k.merk, k.warna')
-                ->join('kendaraan k', 'k.id = tp.kendaraan_id')
-                ->where('tp.status', 'Masuk')
-                ->orderBy('tp.waktu_masuk', 'ASC')
-                ->get()
-                ->getResultArray(),
+            'daftarKendaraan' => $daftarKendaraan,
+
+            'daftarKendaraanKeluar' => $daftarKendaraanKeluar,
 
             'totalKendaraan' => $this->db
                 ->table('transaksi_parkir')
                 ->where('status', 'Masuk')
                 ->countAllResults(),
+
         ];
 
         $data = array_merge($data, $tambahan);
@@ -88,10 +159,11 @@ class PetugasKeluar extends Controller
         $builder = $this->db
             ->table('transaksi_parkir tp')
             ->select('tp.*,
-                      k.nomor_polisi,
-                      k.jenis_kendaraan,
-                      k.merk,
-                      k.warna')
+          k.nomor_polisi,
+          k.jenis_kendaraan,
+          k.merk,
+          k.warna,
+          k.pelanggan_id')
             ->join('kendaraan k', 'k.id = tp.kendaraan_id');
 
         if ($id !== null) {
@@ -286,7 +358,6 @@ class PetugasKeluar extends Controller
         if ($metode === 'NFC') {
             $kartuNfcId = (int) $this->request->getPost('kartu_nfc_id');
 
-            // Pastikan data kartu saat masuk tercatat.
             if (empty($transaksi['kartu_nfc_id'])) {
                 return $this->tampilkanPreview(
                     $transaksi,
@@ -295,7 +366,6 @@ class PetugasKeluar extends Controller
                 );
             }
 
-            // Kartu keluar harus sama dengan kartu saat masuk.
             if ($kartuNfcId !== (int) $transaksi['kartu_nfc_id']) {
                 return $this->tampilkanPreview(
                     $transaksi,
@@ -395,7 +465,6 @@ class PetugasKeluar extends Controller
                     )
                     ->update();
 
-                // Pastikan saldo benar-benar berhasil dipotong.
                 if ($this->db->affectedRows() !== 1) {
                     throw new \RuntimeException(
                         'Pemotongan saldo NFC gagal. Pastikan kartu masih aktif dan saldo mencukupi.'
@@ -403,18 +472,60 @@ class PetugasKeluar extends Controller
                 }
             }
 
-            // Perbarui transaksi parkir.
-            $this->db->table('transaksi_parkir')
-                ->where('id', $id)
-                ->where('status', 'Masuk')
-                ->update([
-                    'waktu_keluar' => date('Y-m-d H:i:s'),
-                    'biaya' => $biaya,
-                    'metode_pembayaran' => $metode,
-                    'petugas_keluar' => (int) session()->get('user_id'),
-                    'foto_keluar' => $fotoKeluar,
-                    'status' => 'Keluar',
-                ]);
+            // Catat waktu kendaraan keluar.
+$waktuKeluar = date('Y-m-d H:i:s');
+
+// Hitung durasi parkir.
+$durasi = $this->hitungDurasi(
+    $transaksi['waktu_masuk'],
+    $waktuKeluar
+);
+
+// Perbarui transaksi parkir.
+$this->db->table('transaksi_parkir')
+    ->where('id', $id)
+    ->where('status', 'Masuk')
+    ->update([
+        'waktu_keluar' => $waktuKeluar,
+        'biaya' => $biaya,
+        'metode_pembayaran' => $metode,
+        'petugas_keluar' => (int) session()->get('user_id'),
+        'foto_keluar' => $fotoKeluar,
+        'status' => 'Keluar',
+    ]);
+
+if ($this->db->affectedRows() < 1) {
+    throw new \RuntimeException(
+        'Transaksi gagal diperbarui. Silakan periksa kembali.'
+    );
+}
+
+// Simpan notifikasi kendaraan keluar untuk pelanggan.
+if (!empty($transaksi['pelanggan_id'])) {
+    $notifikasi = $this->db
+        ->table('notifikasi_pelanggan')
+        ->insert([
+            'pelanggan_id' => (int) $transaksi['pelanggan_id'],
+            'transaksi_id' => (int) $id,
+            'judul' => 'Kendaraan Berhasil Keluar',
+            'pesan' => 'Kendaraan dengan nomor polisi ' .
+                $transaksi['nomor_polisi'] .
+                ' berhasil keluar pada ' .
+                date('d-m-Y H:i:s', strtotime($waktuKeluar)) .
+                '. Durasi parkir: ' . $durasi .
+                '. Total biaya: Rp' .
+                number_format($biaya, 0, ',', '.') .
+                '. Metode pembayaran: ' . $metode . '.',
+            'tipe' => 'keluar',
+            'dibaca' => 0,
+        ]);
+
+    if (!$notifikasi) {
+        throw new \RuntimeException(
+            'Notifikasi kendaraan keluar gagal disimpan.'
+        );
+    }
+}
 
             if ($this->db->affectedRows() < 1) {
                 throw new \RuntimeException(

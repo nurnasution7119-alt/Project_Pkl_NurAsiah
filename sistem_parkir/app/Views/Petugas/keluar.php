@@ -10,6 +10,7 @@ $palangBaruTerbuka = $palangBaruTerbuka ?? false;
 $daftarKartuNfc = $daftarKartuNfc ?? [];
 $daftarKartuLangganan = $daftarKartuLangganan ?? [];
 $daftarKendaraan = $daftarKendaraan ?? [];
+$daftarKendaraanKeluar = $daftarKendaraanKeluar ?? [];
 $totalKendaraan = $totalKendaraan ?? 0;
 
 function formatRupiahKeluar($nilai)
@@ -795,8 +796,7 @@ tbody tr:hover {
                         <strong><?= formatRupiahKeluar($perhitungan['biaya']) ?></strong>
                     <?php endif; ?>
                 </div>
-
-                <form method="POST" action="<?= site_url('petugas/keluar') ?>" id="paymentForm">
+                                <form method="POST" action="<?= site_url('petugas/keluar') ?>" id="paymentForm">
                     <?= csrf_field() ?>
                     <input type="hidden" name="transaksi_id" value="<?= (int) $transaksiScan['id'] ?>">
 
@@ -1003,6 +1003,68 @@ tbody tr:hover {
                         </td>
                     </tr>
                 <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- DAFTAR KENDARAAN SUDAH KELUAR -->
+    <div class="card">
+        <h2>🚘 Daftar Kendaraan Sudah Keluar</h2>
+
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Nomor Polisi</th>
+                        <th>Jenis</th>
+                        <th>Merk</th>
+                        <th>Waktu Masuk</th>
+                        <th>Waktu Keluar</th>
+                        <th>Durasi Parkir</th>
+                        <th>Biaya</th>
+                        <th>Pembayaran</th>
+                        <th>Foto Keluar</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <?php if (!empty($daftarKendaraanKeluar)): ?>
+                        <?php foreach ($daftarKendaraanKeluar as $no => $kendaraan): ?>
+                            <tr>
+                                <td><?= $no + 1 ?></td>
+                                <td><?= esc($kendaraan['nomor_polisi'] ?? '-') ?></td>
+                                <td><?= esc($kendaraan['jenis_kendaraan'] ?? '-') ?></td>
+                                <td><?= esc($kendaraan['merk'] ?? '-') ?></td>
+                                <td><?= esc($kendaraan['waktu_masuk'] ?? '-') ?></td>
+                                <td><?= esc($kendaraan['waktu_keluar'] ?? '-') ?></td>
+                                <td><?= esc($kendaraan['durasi_format'] ?? '-') ?></td>
+                                <td><?= formatRupiahKeluar($kendaraan['biaya'] ?? 0) ?></td>
+                                <td><?= esc($kendaraan['metode_pembayaran'] ?? '-') ?></td>
+                                <td>
+                                    <?php if (!empty($kendaraan['foto_keluar'])): ?>
+                                        <a
+                                            href="<?= base_url($kendaraan['foto_keluar']) ?>"
+                                            target="_blank"
+                                        >
+                                            Lihat Foto
+                                        </a>
+                                    <?php else: ?>
+                                        -
+                                    <?php endif; ?>
+                                </td>
+                                <td><span class="badge">Keluar</span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php else: ?>
+                        <tr>
+                            <td colspan="11" class="empty">
+                                Belum ada kendaraan yang tercatat keluar.
+                            </td>
+                        </tr>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
@@ -1288,6 +1350,7 @@ window.addEventListener("beforeunload", () => {
     matikanKameraFotoKeluar();
 });
 </script>
+
 <form
     id="formTutupPalang"
     action="<?= site_url('petugas/keluar/tutup-palang') ?>"

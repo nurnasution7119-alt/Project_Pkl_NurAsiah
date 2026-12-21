@@ -49,4 +49,8 @@ abstract class BaseController extends Controller
 
         return null;
     }
+    protected function petugasPunyaAkses(string $kodeMenu): bool
+{
+    return $this->cekHakAksesMenu($kodeMenu, 'petugas') === null;
+}
 }
